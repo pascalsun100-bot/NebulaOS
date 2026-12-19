@@ -1,0 +1,5 @@
+PASS right: (35, 8) -> (0, 8), body at (35, 8)
+PASS up: (4, 0) -> (4, 16), body at (4, 0)
+PASS left: (0, 12) -> (35, 12), body at (0, 12)
+PASS down: (31, 16) -> (31, 0), body at (31, 16)
+PASS exit to Shell

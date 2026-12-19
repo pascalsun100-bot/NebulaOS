@@ -1,0 +1,192 @@
+﻿NebulaOS v2.0.2｜课堂演示指令与讲解
+适用环境为 Windows + QEMU。v2.0.1 可练习系统命令，四边穿越需要 v2.0.2。
+
+【使用方式】
+在 Windows 中双击项目根目录下的 run.bat，点进 QEMU 窗口，切换到英文输入法。
+前六节的命令在 nebula> 后逐条输入，每行按一次回车。不输入提示符、说明或表头。
+进入 top、编辑器或游戏后按界面提示操作，退出到 nebula> 再输入下一条命令。
+时间只有 3 分钟时，优先演示第 2 节调度、第 3 节碎片和第 5 节贪吃蛇。
+
+一、系统信息
+────────────────────────────────────
+version
+help
+clear
+info
+date
+time
+uptime
+
+version   确认当前版本和 x86 32 位保护模式。
+help      列出可用命令。clear 清屏，home 回到欢迎页。
+info      查看内核、堆和栈的地址范围，E820 内存统计、定时器和线程信息。
+date      读取虚拟机提供的 RTC 日期。
+time      读取 RTC 时分秒。启动脚本已设置 -rtc base=localtime。
+uptime    根据 PIT 时钟节拍统计开机时长。13960 个节拍按 100 Hz 换算为 139.6 秒。
+
+讲解
+QEMU 提供虚拟 CPU 和外设。固件从 ISO 加载引导程序，内核在保护模式下接管中断、调度和内存管理。当前四个线程共享 Ring 0 地址空间。A20=REQ 表示已请求开启 A20，未做独立读回验证。
+
+二、抢占式时间片轮转
+────────────────────────────────────
+ps
+top
+
+ps 显示线程快照。top 动态刷新。以下为单键操作，不按回车。
+先观察约 2 秒。依次按 1、2、3，每次等待约 2～3 秒再读 SL/s。
+
+操作          参与轮转的线程数        各活跃线程的 SL/s 预期值
+初始                  4                       约 25
+按 1 暂停 worker-a    3                       约 33～34
+按 2 暂停 worker-b    2                       约 50
+按 3 暂停 watchdog    1                       约 100
+
+按 0 显示 Shell 保护提示，按 q 退出。接着用以下命令实际验证保护并恢复线程。
+
+pause 0
+resume 1
+resume 2
+resume 3
+ps
+
+讲解
+每约 10 ms，PIT 触发 IRQ0。调度器保存当前线程的栈指针，跳过暂停线程，选择下一个可运行线程。汇编切换 ESP 后恢复执行现场。
+SLICES 为累计获调度次数，SL/s 为近似每秒获调度次数，WORK 为后台循环计数。仅剩 Shell 时，它可以被重复选中，100 次调度不等于 100 次跨线程切换。watchdog 当前只做心跳计数。
+源码可查 kernel/idt.c → boot/entry.S 的 irq0 → scheduler/sched.c 的 schedule → irq0 的 mov、popal、iret。
+
+三、首次适应、外部碎片与合并
+────────────────────────────────────
+以下编号适用于刚启动且还未申请过内存的情况。重复演示时即使堆已全空，编号也可能继续递增。记下成功返回的 #ID，在 free 后只输入数字。先用 mem 确认初始堆只有一个空闲块。
+
+第 1 步　分配两个连续块
+clear
+mem
+alloc 16384 bufferA
+alloc 32768 bufferB
+mem
+
+初始堆总计 224 KiB，即 229376 B。第一个块头占 48 B，初始可分配 229328 B。申请后有 3 个块，可分配 180080 B。
+
+第 2 步　释放 A，保留 B，再申请大块
+free 1
+mem
+alloc 190000 bufferC
+
+预期申请失败。空闲合计 196464 B，但中间隔着 B，最大连续空闲块只有 180080 B。这是外部碎片。free 成功提示是统一文案，是否合并要查看块数。
+
+第 3 步　释放 B，再试同一个申请
+free 2
+mem
+alloc 190000 bufferC
+mem
+
+预期块数先从 3 变为 1，可用空间恢复至 229328 B。申请 C 成功后剩 39280 B。
+多回收的 96 B 来自两个已不需要的块头。此处合并的是相邻空闲块，没有搬移在用数据。
+
+第 4 步　重复释放、范围检查
+free 3
+free 3
+free 0x10000
+mem
+
+第一次释放 C，第二次因编号已失效而被拒绝。0x10000 是内核装载地址，在受管堆之外，也应被拒绝。最终只有一个空闲块，空闲 229328 B。以上检查由分配器实施。
+源码可查 memory/heap.c 的 mem_alloc、mem_free_by_id、mem_free_addr、coalesce_around。
+
+四、内存文件系统 RAMFS
+────────────────────────────────────
+使用未被占用的文件名。下面的 rm 只删除本次创建的测试文件。
+clear
+ls
+touch student.txt
+write student.txt Hello NebulaOS
+cat student.txt
+cp student.txt backup.txt
+write -a student.txt 2026
+cat student.txt
+cat backup.txt
+rename backup.txt final.txt
+ls
+mem
+
+touch 创建空文件，write 写入，-a 追加，cat 读取，cp 复制，rename 重命名，ls 列举。
+student.txt 应为 Hello NebulaOS2026，共 18 B。副本 final.txt 保留 Hello NebulaOS，共 14 B。若只有系统样本和这两个文件，总计 68 + 18 + 14 = 100 B。
+文件存在静态数组中，写文件不会减少动态堆的空闲量。最多 32 个文件，每个文件最多 511 B 的内容。
+
+可选删除演示。保留 final.txt 供最后的重启验证。
+rm student.txt
+cat student.txt
+cat final.txt
+
+预期原文件找不到，副本仍可读取。先前误拼的 syudent.txt 已删除，无需再次创建。
+源码可查 filesystem/ramfs.c。
+
+五、内置应用
+────────────────────────────────────
+【四边回绕贪吃蛇】
+snake
+
+按 1 简单、2 普通、3 困难。建议按 2，观察上方 WRAP 标志。
+先直行约 4 秒，蛇头从右侧离开后会从左侧同一行出现。继续向右走几格再按 ↑，穿过上边后继续走几格再按 ←，穿过左边后继续走几格再按 ↓。观察从下边穿回上边的效果。相邻转向间要留出空间，避免撞到自身。
+方向键或 WASD 控制，空格暂停或继续，Q 或 Esc 退出。结束后 R 或回车重开，M 返回菜单。
+原理说明
+地图宽 36 格、高 17 格。横向移动只更新列，纵向移动只更新行。计算新位置时先加上相应维度再取模，避免负余数。用回绕后的坐标检查食物和自身碰撞。
+源码可查 apps/snake.c 的 next_head 和 app_snake。
+
+【计算器】
+calc (12+8)*3/2
+calc 10/0
+calc 50000*50000
+
+预期分别得到 30、除零提示、32 位有符号整数溢出提示。命令名是 calc，注意最后一个字母是 c。
+
+【文本编辑器】
+edit pascal.txt
+
+在编辑器里输入 Hello, welcome to NebulaOS，再按 Ctrl+S 保存。Esc 放弃并退出。返回提示符后执行以下命令。
+cat pascal.txt
+
+【猜数字】
+guess
+
+在 1～100 中猜一个数字，每轮最多 7 次。根据 Too LOW 或 Too HIGH 缩小区间，每次取中点。输入 q 后回车退出，结算后按 n 不再继续。
+
+【其他交互】
+history
+color cyan
+color nebula
+home
+
+history 查看命令历史。↑ 和 ↓ 切换历史命令。输入 vers 后按 Tab 可补全 version。color 切换主题，home 返回欢迎页。
+
+六、重启与关机，最后执行
+────────────────────────────────────
+重启或关机将清空所有本次会话中的 RAM 文件。先确认没有要保留的内容。重启前必须能读到用于对比的文件。
+
+cat final.txt
+reboot
+
+等待重新出现 nebula>，再逐条输入。
+ls
+cat final.txt
+
+预期 final.txt 已消失。readme.txt 由 fs_init 每次启动时重新创建。最后若要关闭 QEMU，可执行 shutdown。
+
+七、开发者复测，勿在 nebula> 输入
+────────────────────────────────────
+以下命令对应 v2.0.2 包内的自动化测试。日常课堂演示无需执行。
+在 Windows PowerShell 中打开项目根目录，确认 Python 和 QEMU 可用，分别运行以下脚本。每条命令都会单独启动测试虚拟机。
+
+python scripts/test_wrap.py
+python scripts/test_qemu.py
+python scripts/test_extra.py
+
+test_wrap.py 读取 VGA 显存，检查右、上、左、下四次跨界的蛇头位置及旧位置的蛇身，并验证退出。
+test_qemu.py 执行原有 36 个检查点。test_extra.py 执行 20 项补测，包含线程采样、内存合并、文件易失性和计算器边界。
+在 Linux 项目根目录中执行相同脚本时用 python3。另可在 Linux 运行以下 C 单元测试。
+
+mkdir -p build
+gcc -O2 -ffunction-sections -fdata-sections -Wl,--gc-sections -Iinclude scripts/test_snake_grid.c -o build/check-grid
+./build/check-grid
+echo $?
+
+最后返回 0 表示通过。测试遍历 36 × 17 × 4 = 2448 种单步移动，并检查跨界撞到自身和进入即将腾空尾格两种情况。

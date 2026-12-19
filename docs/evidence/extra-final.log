@@ -1,0 +1,24 @@
+worker-a [['READY', '142', '25', '145'], ['PAUSED', '151', '21', '155'], ['PAUSED', '151', '0', '155'], ['READY', '208', '25', '212']]
+worker-b [['READY', '142', '25', '143'], ['READY', '158', '27', '160'], ['READY', '243', '34', '245'], ['READY', '311', '25', '313']]
+watchdog [['READY', '142', '25', '143'], ['READY', '158', '27', '159'], ['READY', '243', '34', '244'], ['READY', '311', '25', '313']]
+shell [['RUNNING', '143', '25', '--'], ['RUNNING', '159', '27', '--'], ['RUNNING', '244', '34', '--'], ['RUNNING', '312', '25', '--']]
+PASS worker-a slices and work stay still
+PASS other 3 keep running
+PASS worker-a resumes
+PASS pause 0 rejected
+PASS initial heap minus 48 bytes
+PASS 2 allocations + 3 headers
+PASS hole remains
+PASS first fit reuses first hole
+PASS coalesce to initial state
+PASS copy readable after deleting original and clearing screen
+PASS new home screen
+PASS same file gone after reboot
+PASS history brought back command on input line
+PASS tab completes input before enter
+PASS correct products within range
+PASS reject multiplication and addition overflow
+PASS small allocation visible
+PASS free clears map
+PASS A20 status only states requested
+PASS clean shutdown

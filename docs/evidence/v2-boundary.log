@@ -1,0 +1,50 @@
+  NEBULA OS v2.0   /   x86-32                           UPTIME (s)  7
+
+  nebula> calc 46340*46340
+  = 2147395600
+  nebula> calc 50000*50000
+  = -1794967296
+  nebula> calc 2147483647+1
+  Error: 32-bit signed integer overflow.
+  nebula> calc (12+8)*3/2
+  = 30
+  nebula> _
+
+
+
+
+
+
+
+
+
+
+
+
+
+  SHELL   /   Tab autocomplete   Up/Down history   help commands   Esc clear
+  NEBULA OS v2.0   /   x86-32                           UPTIME (s)  9
+
+  nebula> alloc 1024 demo
+  Allocated block #1 (1024 B) at 0x00038030
+  nebula> mem
+  MEMORY OVERVIEW
+    BIOS E820 Usable RAM : 65023 KB (63 MB, 6 regions)
+    Kernel Image + BSS   : 0x00010000 - 0x00023820 (79904 B)
+    Managed Heap Pool    : 0x00038000 - 0x0006FFFF (224 KB, not total RAM)
+    Pool Used / Free     : 1072 B used  /  228256 B free  (2 blocks)
+    Pool Map [....................................................]
+    ID   PAYLOAD_ADDR   SIZE(B)    STATE   TAG
+    1    0x00038030     1024       USED    demo
+    --   0x00038460     228256     FREE    -
+  nebula> _
+
+
+
+
+
+
+
+
+
+  SHELL   /   Tab autocomplete   Up/Down history   help commands   Esc clear

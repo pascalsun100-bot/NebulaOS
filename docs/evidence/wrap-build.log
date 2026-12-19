@@ -1,0 +1,20 @@
+mkdir -p build
+as --32 boot/boot.S -o build/boot.o
+gcc -m32 -c boot/entry.S -o build/entry.o
+gcc -m32 -march=i386 -Os -std=gnu11 -ffreestanding -fno-pic -fno-pie -fno-stack-protector -fno-asynchronous-unwind-tables -mno-sse -mno-mmx -msoft-float -mpreferred-stack-boundary=2 -Iinclude -Wall -Wextra -Werror -c kernel/kmain.c -o build/kmain.o
+gcc -m32 -march=i386 -Os -std=gnu11 -ffreestanding -fno-pic -fno-pie -fno-stack-protector -fno-asynchronous-unwind-tables -mno-sse -mno-mmx -msoft-float -mpreferred-stack-boundary=2 -Iinclude -Wall -Wextra -Werror -c kernel/idt.c -o build/idt.o
+ld -m elf_i386 -Ttext 0x7c00 --oformat binary build/boot.o -o build/boot.bin
+gcc -m32 -march=i386 -Os -std=gnu11 -ffreestanding -fno-pic -fno-pie -fno-stack-protector -fno-asynchronous-unwind-tables -mno-sse -mno-mmx -msoft-float -mpreferred-stack-boundary=2 -Iinclude -Wall -Wextra -Werror -c kernel/rtc.c -o build/rtc.o
+gcc -m32 -march=i386 -Os -std=gnu11 -ffreestanding -fno-pic -fno-pie -fno-stack-protector -fno-asynchronous-unwind-tables -mno-sse -mno-mmx -msoft-float -mpreferred-stack-boundary=2 -Iinclude -Wall -Wextra -Werror -c drivers/vga.c -o build/vga.o
+gcc -m32 -march=i386 -Os -std=gnu11 -ffreestanding -fno-pic -fno-pie -fno-stack-protector -fno-asynchronous-unwind-tables -mno-sse -mno-mmx -msoft-float -mpreferred-stack-boundary=2 -Iinclude -Wall -Wextra -Werror -c drivers/keyboard.c -o build/keyboard.o
+gcc -m32 -march=i386 -Os -std=gnu11 -ffreestanding -fno-pic -fno-pie -fno-stack-protector -fno-asynchronous-unwind-tables -mno-sse -mno-mmx -msoft-float -mpreferred-stack-boundary=2 -Iinclude -Wall -Wextra -Werror -c scheduler/sched.c -o build/sched.o
+gcc -m32 -march=i386 -Os -std=gnu11 -ffreestanding -fno-pic -fno-pie -fno-stack-protector -fno-asynchronous-unwind-tables -mno-sse -mno-mmx -msoft-float -mpreferred-stack-boundary=2 -Iinclude -Wall -Wextra -Werror -c memory/heap.c -o build/heap.o
+gcc -m32 -march=i386 -Os -std=gnu11 -ffreestanding -fno-pic -fno-pie -fno-stack-protector -fno-asynchronous-unwind-tables -mno-sse -mno-mmx -msoft-float -mpreferred-stack-boundary=2 -Iinclude -Wall -Wextra -Werror -c filesystem/ramfs.c -o build/ramfs.o
+gcc -m32 -march=i386 -Os -std=gnu11 -ffreestanding -fno-pic -fno-pie -fno-stack-protector -fno-asynchronous-unwind-tables -mno-sse -mno-mmx -msoft-float -mpreferred-stack-boundary=2 -Iinclude -Wall -Wextra -Werror -c shell/shell.c -o build/shell.o
+gcc -m32 -march=i386 -Os -std=gnu11 -ffreestanding -fno-pic -fno-pie -fno-stack-protector -fno-asynchronous-unwind-tables -mno-sse -mno-mmx -msoft-float -mpreferred-stack-boundary=2 -Iinclude -Wall -Wextra -Werror -c apps/snake.c -o build/snake.o
+gcc -m32 -march=i386 -Os -std=gnu11 -ffreestanding -fno-pic -fno-pie -fno-stack-protector -fno-asynchronous-unwind-tables -mno-sse -mno-mmx -msoft-float -mpreferred-stack-boundary=2 -Iinclude -Wall -Wextra -Werror -c apps/guess.c -o build/guess.o
+gcc -m32 -march=i386 -Os -std=gnu11 -ffreestanding -fno-pic -fno-pie -fno-stack-protector -fno-asynchronous-unwind-tables -mno-sse -mno-mmx -msoft-float -mpreferred-stack-boundary=2 -Iinclude -Wall -Wextra -Werror -c apps/editor.c -o build/editor.o
+ld -m elf_i386 -T boot/link.ld build/entry.o build/kmain.o build/idt.o build/rtc.o build/vga.o build/keyboard.o build/sched.o build/heap.o build/ramfs.o build/shell.o build/snake.o build/guess.o build/editor.o -o build/kernel.elf
+objcopy -O binary build/kernel.elf build/kernel.bin
+python3 scripts/image.py
+Kernel: 26092 bytes (13/64 sectors). Built NebulaOS.iso
